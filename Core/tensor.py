@@ -1,7 +1,7 @@
 
 import numpy as np
-
-from .operations_overloading import Add, Sub, Mul, Pow, Neg
+import weakref
+from .operations_overloading import Sum,Add, Sub, Mul, Pow, Neg
 
 
 enable_backprop= True
@@ -33,6 +33,30 @@ class Tensor:
 
     def __neg__(self):
         return Neg()(self)
+    def __radd__(self, other):
+        return self.__add__(other)
+
+    def __rmul__(self, other):
+        return self.__mul__(other)
+
+    def __rsub__(self, other):
+        return Tensor(other).__sub__(self)
+    
+    def sum(self):
+        return Sum()(self)
+    
+    def sum_to_shape(self, shape):
+     if self.data.shape == shape:
+        return self
+
+     if shape == ():
+        return self.sum()
+
+     raise NotImplementedError(
+        f"Cannot reduce gradient from {self.data.shape} to {shape}"
+    )
+
+
 
     def build_topo_order(self):
         visited = set()
@@ -53,7 +77,14 @@ class Tensor:
         dfs(self)
 
         return topo_order
-
+    
+    def release_graph(self, topo_order):
+     for t in topo_order:
+        if t.creator is not None:
+            t.creator.ctx.saved_tensors = ()
+            t.creator.inputs = ()
+            t.creator = None
+    
     def backward(self, grad=None, retain_graph=False, create_graph=False):
 
         if not self.requires_grad:
@@ -73,7 +104,7 @@ class Tensor:
         if grad.data.shape != self.data.shape:
             raise ValueError("Gradient shape must match Tensor shape.")
 
-        if self.grad is None:
+        if self.grad is None or create_graph:
             self.grad = grad
         else:
             self.grad = self.grad + grad
@@ -114,7 +145,7 @@ class Tensor:
                     if not isinstance(input_grad, Tensor):
                         input_grad = Tensor(input_grad)
 
-                    if input_tensor.grad is None:
+                    if input_tensor.grad is None or create_graph:
                         input_tensor.grad = input_grad
                     else:
                         input_tensor.grad = (
@@ -125,7 +156,15 @@ class Tensor:
             enable_backprop= previous_grad_mode
 
         if not retain_graph and not create_graph:
-            for tensor in topo_order:
-                if tensor.creator is not None:
-                    tensor.creator.ctx.saved_tensors = ()
-                    tensor.creator = None
+            self.release_graph(topo_order)            
+
+class no_grad:
+
+    def __enter__(self):
+        global enable_backprop
+        self.previous = enable_backprop
+        enable_backprop = False
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        global enable_backprop
+        enable_backprop = self.previous
