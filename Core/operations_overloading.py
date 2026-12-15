@@ -17,15 +17,23 @@ class Add(Function):
         return grad_x, grad_y
 
 
+
 class Sub(Function):
 
     def forward(self, ctx, *inputs):
         x, y = inputs
+
+        ctx.save_for_backward(x, y)
+
         return x.data - y.data
 
     def backward(self, ctx, grad_output):
-        return grad_output, -grad_output
+        x, y = ctx.saved_tensors
 
+        grad_x = grad_output.sum_to_shape(x.data.shape)
+        grad_y = (-grad_output).sum_to_shape(y.data.shape)
+
+        return grad_x, grad_y
 
 class Mul(Function):
 

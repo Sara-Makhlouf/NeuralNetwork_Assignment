@@ -64,6 +64,3 @@ class FunctionContext:
         self.inputs = inputs
         self.ctx = ctx
         self.output = weakref.ref(output)
-
-
-

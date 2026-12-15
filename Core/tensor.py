@@ -1,6 +1,5 @@
 
 import numpy as np
-import weakref
 from .operations_overloading import Sum,Add, Sub, Mul, Pow, Neg
 
 
@@ -45,16 +44,27 @@ class Tensor:
     def sum(self):
         return Sum()(self)
     
+   #ما فهمتا لان ذكاء
     def sum_to_shape(self, shape):
-     if self.data.shape == shape:
-        return self
+        """
+        Reduce a broadcasted gradient to the original input shape.
+        """
 
-     if shape == ():
-        return self.sum()
+        if self.data.shape == shape:
+            return self
 
-     raise NotImplementedError(
-        f"Cannot reduce gradient from {self.data.shape} to {shape}"
-    )
+        grad = self.data
+
+        # Remove extra leading dimensions.
+        while grad.ndim > len(shape):
+            grad = grad.sum(axis=0)
+
+        # Reduce dimensions that were originally equal to 1.
+        for axis, dim in enumerate(shape):
+            if dim == 1 and grad.shape[axis] != 1:
+                grad = grad.sum(axis=axis, keepdims=True)
+
+        return Tensor(grad.reshape(shape))
 
 
 
@@ -158,13 +168,13 @@ class Tensor:
         if not retain_graph and not create_graph:
             self.release_graph(topo_order)            
 
-class no_grad:
+    class no_grad:
 
-    def __enter__(self):
+      def __enter__(self):
         global enable_backprop
         self.previous = enable_backprop
         enable_backprop = False
 
-    def __exit__(self, exc_type, exc_value, traceback):
+      def __exit__(self, exc_type, exc_value, traceback):
         global enable_backprop
         enable_backprop = self.previous
