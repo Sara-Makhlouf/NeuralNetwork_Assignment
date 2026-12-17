@@ -47,7 +47,7 @@ class Tensor:
     def __matmul__(self):
         return MatMul()(self)
     
-  # ذكاء
+  
     def sum_to_shape(self, shape):
       
         if self.data.shape == shape:
@@ -165,14 +165,3 @@ class Tensor:
 
         if not retain_graph and not create_graph:
             self.release_graph(topo_order)            
-
-    class no_grad:
-
-      def __enter__(self):
-        global enable_backprop
-        self.previous = enable_backprop
-        enable_backprop = False
-
-      def __exit__(self):
-        global enable_backprop
-        enable_backprop = self.previous
