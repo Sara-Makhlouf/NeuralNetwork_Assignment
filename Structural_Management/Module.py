@@ -1,11 +1,28 @@
+from .parameter import Parameter
 class Module:
-    def __init__(self,w,b,data):
-        self.w =w
-        self.b = b
-        self.data = data
 
-    def __setattr__(self, m, p,name):
-        self.params = [m.name,p.name]
+    def __init__(self):
+        self._params = {}
+        self._modules = {}
+    
+    def __setattr__(self, name, value):
+         if isinstance(value,Parameter):
+             self._params[name] = value
+             
+         elif isinstance(value,Module):
+          self._modules[name]=value
+         object.__setattr__(self, name, value)
+    
     def parameters(self):
-         yield from object.parameters()
-         
+     for param in self._params.values():
+        yield param
+
+     for module in self._modules.values():
+        yield from module.parameters()
+
+    def train(self):
+     self.training = True
+
+     for module in self._modules.values():
+        module.train()    
+        

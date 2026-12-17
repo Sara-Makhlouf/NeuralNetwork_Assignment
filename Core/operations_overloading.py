@@ -89,3 +89,20 @@ class Sum(Function):
 
         ones = Tensor(np.ones(ctx.input_shape))
         return (grad_output * ones,)
+
+
+
+class MatMul(Function):
+
+    def forward(self, ctx, x, y):
+        ctx.save_for_backward(x, y)
+
+        return x.data @ y.data
+
+    def backward(self, ctx, grad_output):
+        x, y = ctx.saved_tensors
+
+        grad_x = grad_output @ y.data.T
+        grad_y = x.data.T @ grad_output
+
+        return grad_x, grad_y

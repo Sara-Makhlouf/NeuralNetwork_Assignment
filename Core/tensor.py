@@ -1,6 +1,6 @@
 
 import numpy as np
-from .operations_overloading import Sum,Add, Sub, Mul, Pow, Neg
+from .operations_overloading import Sum,Add, Sub, Mul, Pow, Neg,MatMul
 
 
 enable_backprop= True
@@ -44,22 +44,20 @@ class Tensor:
     def sum(self):
         return Sum()(self)
     
-   #ما فهمتا لان ذكاء
+    def __matmul__(self):
+        return MatMul()(self)
+    
+  # ذكاء
     def sum_to_shape(self, shape):
-        """
-        Reduce a broadcasted gradient to the original input shape.
-        """
-
+      
         if self.data.shape == shape:
             return self
 
         grad = self.data
 
-        # Remove extra leading dimensions.
         while grad.ndim > len(shape):
             grad = grad.sum(axis=0)
 
-        # Reduce dimensions that were originally equal to 1.
         for axis, dim in enumerate(shape):
             if dim == 1 and grad.shape[axis] != 1:
                 grad = grad.sum(axis=axis, keepdims=True)
@@ -175,6 +173,6 @@ class Tensor:
         self.previous = enable_backprop
         enable_backprop = False
 
-      def __exit__(self, exc_type, exc_value, traceback):
+      def __exit__(self):
         global enable_backprop
         enable_backprop = self.previous
